@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPU6050 姿态监控 · EasyARM i.MX280A</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d;
+    --fg: #e6edf3; --muted: #8b949e;
+    --roll: #ff6b6b; --pitch: #51cf66; --yaw: #5c9dff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; margin-left: 12px; }
+  #status {
+    font-size: 13px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  #status.on  { color: #7ee787; border-color: #2ea043; background: #12261a; }
+  #status.off { color: #ff7b72; border-color: #8b2c2c; background: #2a1214; }
+  main { padding: 18px 22px; max-width: 1400px; margin: 0 auto; }
+  .row { display: grid; grid-template-columns: 430px 1fr; gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px;
+  }
+  .card h2 {
+    font-size: 13px; color: var(--muted); margin: 0 0 10px;
+    font-weight: 500; letter-spacing: .5px;
+  }
+  canvas { display: block; width: 100%; }
+  #att { height: 400px; }
+  #chart { height: 260px; }
+  .tiles {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; margin-top: 18px;
+  }
+  .tile {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .tile .label { font-size: 12px; color: var(--muted); }
+  .tile .value { font-size: 22px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .tile .unit { font-size: 11px; color: var(--muted); }
+  .legend { display: flex; gap: 18px; font-size: 12px; margin-top: 8px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  @media (max-width: 900px) {
+    .row { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>MPU6050 姿态监控</h1><span class="sub">EasyARM i.MX280A · UDP → Web</span></div>
+  <div id="status">连接中…</div>
+</header>
+
+<main>
+  <div class="row">
+    <div class="card">
+      <h2>姿态仪 / ATTITUDE</h2>
+      <canvas id="att" width="430" height="400"></canvas>
+    </div>
+    <div class="card">
+      <h2>角度曲线 / ROLL · PITCH · YAW</h2>
+      <canvas id="chart" width="800" height="260"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--roll)"></i>Roll <b id="lv-roll">0.0</b>°</span>
+        <span><i style="background:var(--pitch)"></i>Pitch <b id="lv-pitch">0.0</b>°</span>
+        <span><i style="background:var(--yaw)"></i>Yaw <b id="lv-yaw">0.0</b>°</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="label">加速度 X</div><div class="value" id="v-ax">0.000</div><div class="unit">g</div></div>
+    <div class="tile"><div class="label">加速度 Y</div><div class="value" id="v-ay">0.000</div><div class="unit">g</div></div>
+    <div class="tile"><div class="label">加速度 Z</div><div class="value" id="v-az">0.000</div><div class="unit">g</div></div>
+    <div class="tile"><div class="label">温度</div><div class="value" id="v-temp">0.0</div><div class="unit">°C</div></div>
+    <div class="tile"><div class="label">角速度 X</div><div class="value" id="v-gx">0.0</div><div class="unit">°/s</div></div>
+    <div class="tile"><div class="label">角速度 Y</div><div class="value" id="v-gy">0.0</div><div class="unit">°/s</div></div>
+    <div class="tile"><div class="label">角速度 Z</div><div class="value" id="v-gz">0.0</div><div class="unit">°/s</div></div>
+    <div class="tile"><div class="label">包序号 / 延时</div><div class="value" id="v-seq">0</div><div class="unit" id="v-delay">–</div></div>
+  </div>
+</main>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+
+function setText(id, v) { $(id).textContent = v; }
+
+function drawAttitude(roll, pitch) {
+  var c = $('att'), ctx = c.getContext('2d');
+  var w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+  var R = Math.min(w, h) / 2 - 30;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+  ctx.translate(cx, cy);
+  ctx.rotate(-roll * Math.PI / 180);
+  var off = pitch * 2.2;                 // px per degree
+  ctx.fillStyle = '#2b7fc4'; ctx.fillRect(-w, -w, w * 2, w * 2 + off);
+  ctx.fillStyle = '#8a5a32'; ctx.fillRect(-w, off, w * 2, w * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-w, off); ctx.lineTo(w, off); ctx.stroke();
+  for (var d = -90; d <= 90; d += 10) {
+    if (d === 0) continue;
+    var y = off - d * 2.2;
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-34, y); ctx.lineTo(34, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 52, cy); ctx.lineTo(cx - 12, cy);
+  ctx.moveTo(cx + 12, cy); ctx.lineTo(cx + 52, cy);
+  ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+  ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('ROLL ' + roll.toFixed(1) + '°  PITCH ' + pitch.toFixed(1) + '°', cx, cy + R + 22);
+}
+
+function drawChart(hist) {
+  var c = $('chart'), ctx = c.getContext('2d');
+  var w = c.width, h = c.height, pad = 8;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0f141a'; ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1;
+  for (var i = 0; i <= 4; i++) {
+    var y = pad + (h - 2 * pad) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+  }
+  ctx.fillStyle = '#6e7681'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('+90°', pad + 3, 12);
+  ctx.fillText('0°', pad + 3, h / 2 - 3);
+  ctx.fillText('-90°', pad + 3, h - 10);
+
+  if (!hist || hist.length < 2) return;
+  var series = [
+    ['roll', getComputedStyle(document.documentElement).getPropertyValue('--roll').trim()],
+    ['pitch', getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()],
+    ['yaw', getComputedStyle(document.documentElement).getPropertyValue('--yaw').trim()]
+  ];
+  series.forEach(function (s) {
+    ctx.strokeStyle = s[1]; ctx.lineWidth = 1.8; ctx.beginPath();
+    for (var i = 0; i < hist.length; i++) {
+      var x = pad + (w - 2 * pad) * i / (hist.length - 1);
+      var v = Math.max(-90, Math.min(90, hist[i][s[0]] || 0));
+      var y = pad + (h - 2 * pad) * (90 - v) / 180;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+}
+
+function tick() {
+  fetch('/api/data').then(function (r) { return r.json(); }).then(function (d) {
+    var m = d.latest || {};
+    var online = (d.now - d.last_rx) < 2 && d.last_rx > 0;
+    var st = $('status');
+    st.textContent = online ? '● 在线  ' + m.seq + ' pkts' : '● 离线';
+    st.className = online ? 'on' : 'off';
+
+    drawAttitude(m.roll || 0, m.pitch || 0);
+    drawChart(d.history);
+    setText('lv-roll', (m.roll || 0).toFixed(1));
+    setText('lv-pitch', (m.pitch || 0).toFixed(1));
+    setText('lv-yaw', (m.yaw || 0).toFixed(1));
+    setText('v-ax', (m.ax || 0).toFixed(3));
+    setText('v-ay', (m.ay || 0).toFixed(3));
+    setText('v-az', (m.az || 0).toFixed(3));
+    setText('v-temp', (m.temp || 0).toFixed(1));
+    setText('v-gx', (m.gx || 0).toFixed(1));
+    setText('v-gy', (m.gy || 0).toFixed(1));
+    setText('v-gz', (m.gz || 0).toFixed(1));
+    setText('v-seq', m.seq || 0);
+    setText('v-delay', online ? Math.round((d.now - d.last_rx) * 1000) + ' ms' : '–');
+  }).catch(function () {
+    var st = $('status'); st.textContent = '● 离线'; st.className = 'off';
+  });
+}
+
+tick();
+setInterval(tick, 120);
+</script>
+</body>
+</html>

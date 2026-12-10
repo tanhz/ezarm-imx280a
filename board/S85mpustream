@@ -1,0 +1,27 @@
+#!/bin/sh
+#
+# mpu_stream: MPU6050 attitude UDP streamer
+#
+PIDFILE=/tmp/mpu_stream.pid
+SCRIPT=/root/mpu_stream.py
+TARGET="172.168.100.9 9000"
+
+start() {
+    echo -n "Starting mpu_stream: "
+    nohup python "$SCRIPT" $TARGET >/tmp/mpu_stream.log 2>&1 &
+    echo $! > "$PIDFILE"
+    echo "OK"
+}
+stop() {
+    echo -n "Stopping mpu_stream: "
+    [ -f "$PIDFILE" ] && kill $(cat "$PIDFILE") 2>/dev/null
+    rm -f "$PIDFILE"
+    echo "OK"
+}
+case "$1" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) stop; start ;;
+    *)       echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
+exit 0
