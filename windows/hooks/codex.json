@@ -1,0 +1,23 @@
+{
+  "_comment": "Copy the 'hooks' object into %USERPROFILE%\\.codex\\hooks.json. Replace C:/Users/YOU. IMPORTANT: Codex requires reviewing and trusting new hooks with /hooks in the CLI before they run.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State running" } ] }
+    ],
+    "PreToolUse": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State running" } ] }
+    ],
+    "PostToolUse": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State running" } ] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State approval" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State idle" } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "commandWindows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codex -State idle" } ] }
+    ]
+  }
+}

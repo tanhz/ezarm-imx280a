@@ -1,0 +1,26 @@
+{
+  "_comment": "Merge the 'hooks' object into %USERPROFILE%\\.codebuddy\\settings.json (or .workbuddy\\settings.json). Replace C:/Users/YOU with your actual Windows user path.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State running" } ] }
+    ],
+    "PreToolUse": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State running" } ] }
+    ],
+    "PostToolUse": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State running" } ] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State approval" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State idle" } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State idle" } ] }
+    ],
+    "Notification": [
+      { "matcher": "idle_prompt", "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool codebuddy -State idle" } ] }
+    ]
+  }
+}

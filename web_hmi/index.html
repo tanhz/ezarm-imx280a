@@ -54,7 +54,22 @@
   .tile .unit { font-size: 11px; color: var(--muted); }
   .legend { display: flex; gap: 18px; font-size: 12px; margin-top: 8px; color: var(--muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .agents { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+  .agent {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .agent .dot { width: 14px; height: 14px; border-radius: 50%; background: #484f58; box-shadow: 0 0 0 3px rgba(72,79,88,.2); flex: none; }
+  .agent .dot.running  { background: #3fb950; box-shadow: 0 0 10px #3fb950; animation: pulse 1.2s infinite; }
+  .agent .dot.idle     { background: #6e7681; }
+  .agent .dot.approval { background: #d29922; box-shadow: 0 0 10px #d29922; animation: blink .7s infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @keyframes blink { 50% { opacity: .2; } }
+  .agent .name { font-size: 13px; }
+  .agent .state { font-size: 11px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
   @media (max-width: 900px) {
+    .agents { grid-template-columns: repeat(2, 1fr); }
     .row { grid-template-columns: 1fr; }
     .tiles { grid-template-columns: repeat(2, 1fr); }
   }
@@ -81,6 +96,13 @@
         <span><i style="background:var(--yaw)"></i>Yaw <b id="lv-yaw">0.0</b>°</span>
       </div>
     </div>
+  </div>
+
+  <div class="agents" id="agents">
+    <div class="agent"><span class="dot" id="dot-claude"></span><span class="name">Claude Code</span><span class="state" id="st-claude">–</span></div>
+    <div class="agent"><span class="dot" id="dot-codebuddy"></span><span class="name">WorkBuddy</span><span class="state" id="st-codebuddy">–</span></div>
+    <div class="agent"><span class="dot" id="dot-codex"></span><span class="name">Codex</span><span class="state" id="st-codex">–</span></div>
+    <div class="agent"><span class="dot" id="dot-antigravity"></span><span class="name">Antigravity</span><span class="state" id="st-antigravity">–</span></div>
   </div>
 
   <div class="tiles">
@@ -169,6 +191,18 @@ function drawChart(hist) {
   });
 }
 
+var AGENT_LABELS = { running: '运行中', idle: '空闲', approval: '等审批' };
+
+function updateAgents(agents, rx, now) {
+  var fresh = rx && (now - rx) < 8;
+  ['claude', 'codebuddy', 'codex', 'antigravity'].forEach(function (t) {
+    var state = fresh ? ((agents && agents[t]) || 'idle') : 'idle';
+    var dot = $('dot-' + t), label = $('st-' + t);
+    dot.className = 'dot ' + state;
+    label.textContent = fresh ? AGENT_LABELS[state] : '无数据';
+  });
+}
+
 function tick() {
   fetch('/api/data').then(function (r) { return r.json(); }).then(function (d) {
     var m = d.latest || {};
@@ -191,6 +225,7 @@ function tick() {
     setText('v-gz', (m.gz || 0).toFixed(1));
     setText('v-seq', m.seq || 0);
     setText('v-delay', online ? Math.round((d.now - d.last_rx) * 1000) + ' ms' : '–');
+    updateAgents(d.agents, d.agent_rx, d.now);
   }).catch(function () {
     var st = $('status'); st.textContent = '● 离线'; st.className = 'off';
   });

@@ -72,6 +72,30 @@ python3 web_hmi/web_hmi.py
 python3 tools/board_ssh.py 'python /root/mpu_attitude.py 100'
 ```
 
+## Windows code agent 三态灯
+
+Web 上位机上还有一行状态灯，显示 Windows 11 上 Claude Code / WorkBuddy / Codex / Antigravity 的状态：`running`（运行中）/ `idle`（空闲）/ `approval`（等审批）。
+
+数据流：
+
+```
+各 agent hooks -> ~/.agent-status/*.json -> Windows 采集服务 :8765
+    -> 板子 agent_status.py (HTTP 拉取) -> UDP :9001 -> web_hmi.py -> 网页
+```
+
+部署步骤见 `windows/README.md`：
+
+1. 把 `windows/write_status.ps1` 放到 `%USERPROFILE%\.agent-status\`。
+2. 把 `windows/hooks/` 下四个模板的 `hooks` 对象分别合并到对应 agent 的配置文件里，并把 `C:/Users/YOU` 换成真实路径。
+3. 在 Windows 上运行 `python windows/agent_status_collector.py`，放行防火墙 8765 端口。
+4. 在板子上运行：
+   ```bash
+   python /root/agent_status.py <windows_ip> 8765 172.168.100.9
+   ```
+5. 打开 `http://localhost:18080`，状态灯行会显示四个工具的状态。
+
+注意：超过 120 秒未更新会自动降级为 `idle`；Codex 新增 hooks 后必须在 CLI 里 `/hooks` 信任；Antigravity 没有审批事件，该灯不可用。
+
 ## 已知问题与踩坑记录
 
 - `INT_PIN_CFG=0x00` 时 MPU6050 的 INT 脚只输出 50µs 脉冲，Python 抓不到；必须设 `0x37=0x20` 锁存。

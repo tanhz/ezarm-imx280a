@@ -1,0 +1,17 @@
+{
+  "_comment": "Copy the 'hooks' object into %USERPROFILE%\\.gemini\\config\\hooks.json (Antigravity CLI / SDK). Replace C:/Users/YOU. Limitation: Antigravity has no 'waiting for approval' hook event, so the approval light is not available for this tool.",
+  "hooks": {
+    "PreInvocation": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool antigravity -State running" } ] }
+    ],
+    "PostInvocation": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool antigravity -State running" } ] }
+    ],
+    "PostToolUse": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool antigravity -State running" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool antigravity -State idle" } ] }
+    ]
+  }
+}

@@ -3,11 +3,11 @@
 """
 Web HMI for the EasyARM i.MX280A / MPU6050 attitude streamer.
 
-Receives UDP JSON packets from the board and serves a live visualization page.
+Receives UDP data from the board and serves a live visualization page.
 
-    python3 web_hmi.py            # UDP :9000, HTTP :8080
+    python3 web_hmi.py            # UDP :9000 attitude, :9001 agent status, HTTP :18080
 
-Open http://localhost:8080 in a browser.
+Open http://localhost:18080 in a browser.
 No third-party dependencies (Python 3 stdlib only).
 """
 import json
@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 UDP_IP = '0.0.0.0'
 UDP_PORT = 9000
+AGENT_UDP_PORT = 9001
 HTTP_PORT = 18080
 HISTORY_LEN = 300
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +35,8 @@ _latest = {
 }
 _history = deque(maxlen=HISTORY_LEN)
 _last_rx = [0.0]
+_agents = {'claude': 'idle', 'codebuddy': 'idle', 'codex': 'idle', 'antigravity': 'idle'}
+_agent_rx = [0.0]
 _lock = threading.Lock()
 
 
@@ -70,6 +73,32 @@ def udp_receiver():
             _last_rx[0] = time.time()
 
 
+def agent_receiver():
+    """Receive 'claude:running,codebuddy:idle,...' from the board."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind((UDP_IP, AGENT_UDP_PORT))
+    print('UDP listening on %s:%d (agent status)' % (UDP_IP, AGENT_UDP_PORT))
+    while True:
+        try:
+            data, _ = sock.recvfrom(2048)
+        except OSError:
+            break
+        try:
+            text = data.decode('utf-8').strip()
+            states = {}
+            for item in text.split(','):
+                parts = item.split(':')
+                if len(parts) == 2 and parts[0] in _agents:
+                    states[parts[0]] = parts[1]
+            if states:
+                with _lock:
+                    _agents.update(states)
+                    _agent_rx[0] = time.time()
+        except (ValueError, UnicodeDecodeError):
+            continue
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -81,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
                     'latest': dict(_latest),
                     'history': list(_history),
                     'last_rx': _last_rx[0],
+                    'agents': dict(_agents),
+                    'agent_rx': _agent_rx[0],
                     'now': time.time(),
                 }
             body = json.dumps(payload).encode('utf-8')
@@ -112,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     t = threading.Thread(target=udp_receiver, daemon=True)
     t.start()
+    ta = threading.Thread(target=agent_receiver, daemon=True)
+    ta.start()
     server = ThreadingHTTPServer(('0.0.0.0', HTTP_PORT), Handler)
     print('HTTP serving on http://localhost:%d' % HTTP_PORT)
     try:

@@ -1,0 +1,24 @@
+{
+  "_comment": "Merge the 'hooks' object into %USERPROFILE%\\.claude\\settings.json. Replace C:/Users/YOU with your actual Windows user path (forward slashes).",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State running" } ] }
+    ],
+    "PreToolUse": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State running" } ] }
+    ],
+    "PostToolUse": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State running" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State idle" } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State idle" } ] }
+    ],
+    "Notification": [
+      { "matcher": "permission_prompt", "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State approval" } ] },
+      { "matcher": "idle_prompt", "hooks": [ { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/YOU/.agent-status/write_status.ps1 -Tool claude -State idle" } ] }
+    ]
+  }
+}
