@@ -19,6 +19,12 @@ import struct
 import sys
 import time
 
+try:
+    import ssd1306
+    OLED_AVAILABLE = True
+except ImportError:
+    OLED_AVAILABLE = False
+
 I2C_BUS = '/dev/i2c-1'
 ADDR = 0x68
 I2C_SLAVE = 0x0703
@@ -109,6 +115,14 @@ def main():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     dest = (PC_IP, PC_PORT)
 
+    oled = None
+    if OLED_AVAILABLE:
+        try:
+            oled = ssd1306.SSD1306()
+            print 'oled: initialized'
+        except Exception as e:
+            print 'oled: init failed: %s' % e
+
     roll = pitch = yaw = 0.0
     if int_pending(vfd):
         ax, ay, az, _, _, _, _ = sample(fd)
@@ -119,6 +133,7 @@ def main():
     last = time.time()
     seq = 0
     sent = 0
+    oled_tick = 0
     while True:
         if not int_pending(vfd):
             print 'INT timeout'
@@ -143,6 +158,17 @@ def main():
         yaw += wz * dt
         roll = ALPHA * roll + (1 - ALPHA) * acc_roll
         pitch = ALPHA * pitch + (1 - ALPHA) * acc_pitch
+
+        if oled:
+            oled_tick += 1
+            if oled_tick >= 12:                 # ~8 Hz on this board (measured)
+                oled_tick = 0
+                oled.clear()
+                oled.text(2, 1, 'ROLL %.1f' % (roll * R2D))
+                oled.text(2, 9, 'PITCH %.1f' % (pitch * R2D))
+                oled.text(2, 24, 'YAW %.1f' % (yaw * R2D))
+                oled.horizon(96, 42, 20, roll * R2D, pitch * R2D)
+                oled.show()
 
         seq += 1
         if seq % SEND_EVERY == 0:
