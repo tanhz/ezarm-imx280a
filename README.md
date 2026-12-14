@@ -30,8 +30,10 @@ I2C1 板载已有上拉电阻，**不要**再给模块增加上拉。
 board/                  运行在开发板上的 Python 2.7 脚本
   mpu6050.py            读取原始数据，验证 I2C 与 INT
   mpu_attitude.py       陀螺零偏校准 + 互补滤波姿态解算
-  mpu_stream.py         姿态数据 UDP 上报（常驻服务）
+  mpu_stream.py         姿态数据 UDP 上报 + OLED 显示（常驻服务）
+  ssd1306.py            SSD1306 OLED 驱动（SPI2）
   S85mpustream          开机自启 init 脚本
+  patches/              内核 BSP patch（启用 SSP2）
 tools/                  本机侧辅助工具
   board_serial.py       通过 CH340 串口登录板子（/dev/ttyUSB0, 115200 8N1）
   board_ssh.py          通过 SSH 登录板子（自动输入密码）
@@ -71,6 +73,68 @@ python3 web_hmi/web_hmi.py
 ```bash
 python3 tools/board_ssh.py 'python /root/mpu_attitude.py 100'
 ```
+
+## OLED 姿态显示（SPI2 / SSD1306）
+
+0.96 寸 128×64 黄蓝双色 OLED（上 1/4 行黄、下 3/4 行蓝），走 i.MX28 的 **SSP2（SPI2）**，不是 J1-1~4 那组 NC 的 SSP3。驱动 IC 为 SSD1306，模块 VCC 支持 3–5.5V，这里接板子 3.3V 以匹配逻辑电平。
+
+接线：
+
+| OLED 引脚 | 开发板 | 说明 |
+|---|---|---|
+| GND | J1-23 | |
+| VCC | J1-24 | 3.3V 输出 |
+| D0 (SCK) | J1-15 | SSP2_SCK / GPIO2_16 |
+| D1 (MOSI) | J1-16 | SSP2_MOSI / GPIO2_17 |
+| CS | J1-14 | SSP2_SS0（spidev 硬件片选） |
+| DC | J2-9 | GPIO3_8（sysfs gpio104） |
+| RES | J2-10 | GPIO3_9（sysfs gpio105） |
+| MISO | 悬空 | OLED 只写 |
+
+### 内核 BSP 改动（必须重新编译并烧写 uImage）
+
+厂商 BSP 默认把 i.MX280 的 SPI 指向 NC 的 SSP3，并把 SSP2 那四个脚配成 AUART2/3。仓库里 `board/patches/enable-spi2-imx280a.patch` 包含全部改动：
+
+```bash
+cd linux-2.6.35.3
+patch -p1 < <repo>/board/patches/enable-spi2-imx280a.patch
+export PATH=$PATH:<gcc-4.4.4>/arm-fsl-linux-gnueabi/bin
+./config-kernel          # 选 3 = EasyARM-i.MX280A
+make ARCH=arm CROSS_COMPILE=arm-fsl-linux-gnueabi- uImage
+cp arch/arm/boot/uImage /tftpboot/uImage
+```
+
+patch 做了四件事：
+1. `arch/arm/mach-mx28/device.c` — i.MX280 的 `mxs-spi` 改用 `ssp2_resources`
+2. `arch/arm/mach-mx28/mx28evk_pins.c` — SPI 引脚复用切到 `PINID_SSP2_*`
+3. `arch/arm/configs/EasyARM-iMX280A_defconfig` — 关掉 AUART2/AUART3
+4. `kernel/timeconst.pl` — 修 `defined(@array)` 以兼容新版 Perl（否则编译失败）
+
+编译需要 `mkimage`（`sudo apt install u-boot-tools`）和 32 位运行库（`libc6:i386`、`lib32z1`）。
+
+### 烧写与验证
+
+在 U-Boot 下（`upkernel` 只擦 kernel 分区，不动 rootfs）：
+
+```
+setenv ipaddr 172.168.100.150
+setenv serverip 172.168.100.9
+ping 172.168.100.9
+run upkernel
+reset
+```
+
+验证：`ls -l /dev/spidev1.0`；`dmesg | grep mxs-spi` 应显示 `at 0x80014000`（SSP2 物理地址），而不是 `0x80016000`（SSP3）；`ttyAM2/ttyAM3` 应消失。
+
+### 显示效果
+
+`mpu_stream.py` 启动时会初始化 OLED（失败则静默跳过，不影响 UDP 上报），每 12 个采样刷新一次：
+- 黄色区（上 16 行）：`ROLL`、`PITCH`
+- 蓝色区：`YAW` + 圆形人工地平仪（线段式，圆框 + 倾斜地平线 + 固定机翼）
+
+实测刷新率约 **8 Hz**（采样约 94 Hz，UDP 约 47 Hz）。方向校正写在 `board/ssd1306.py` 的初始化命令里：`0xA1`（段重映射）+ `0xC8`（COM 扫描方向），即旋转 180° 后正放显示正确。
+
+部署：`scp`/tftp `board/ssd1306.py` 和 `board/mpu_stream.py` 到板子 `/root/`，然后 `/etc/init.d/S85mpustream restart`。
 
 ## Windows code agent 三态灯
 

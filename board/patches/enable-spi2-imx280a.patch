@@ -1,0 +1,47 @@
+--- a/arch/arm/mach-mx28/device.c
++++ b/arch/arm/mach-mx28/device.c
+@@ -846,7 +846,7 @@
+ 		return;
+ 
+ /* modefy by zhuguojun 287 280 283是用spi3*/
+-#if  defined(CONFIG_iMX_283) || defined(CONFIG_iMX_280) || defined(CONFIG_iMX_287)		
++#if  defined(CONFIG_iMX_283) || defined(CONFIG_iMX_287)
+ 	pdev->resource = ssp3_resources;
+ 	pdev->num_resources = ARRAY_SIZE(ssp3_resources);
+ 	pdev->dev.platform_data = &spi3_data;
+--- a/arch/arm/mach-mx28/mx28evk_pins.c
++++ b/arch/arm/mach-mx28/mx28evk_pins.c
+@@ -1446,7 +1446,7 @@
+ 
+ #if defined(CONFIG_SPI_MXS) || defined(CONFIG_SPI_MXS_MODULE)
+ static struct pin_desc mx28evk_spi_pins[] = {
+-#if  defined(CONFIG_iMX_283) || defined(CONFIG_iMX_280) || defined(CONFIG_iMX_287) 	//在阿波罗都是用spi3
++#if  defined(CONFIG_iMX_283) || defined(CONFIG_iMX_287) 	//使用spi3
+ 
+ 	{
+ 	 .name	= "SSP3 MOSI",
+--- a/arch/arm/configs/EasyARM-iMX280A_defconfig
++++ b/arch/arm/configs/EasyARM-iMX280A_defconfig
+@@ -276,9 +276,9 @@
+ # CONFIG_MXS_AUART0_DMA_ENABLE is not set
+ CONFIG_MXS_AUART1_DEVICE_ENABLE=y
+ # CONFIG_MXS_AUART1_DMA_ENABLE is not set
+-CONFIG_MXS_AUART2_DEVICE_ENABLE=y
++# CONFIG_MXS_AUART2_DEVICE_ENABLE is not set
+ # CONFIG_MXS_AUART2_DMA_ENABLE is not set
+-CONFIG_MXS_AUART3_DEVICE_ENABLE=y
++# CONFIG_MXS_AUART3_DEVICE_ENABLE is not set
+ # CONFIG_MXS_AUART3_DMA_ENABLE is not set
+ CONFIG_MXS_AUART4_DEVICE_ENABLE=y
+ # CONFIG_MXS_AUART4_DMA_ENABLE is not set
+--- a/kernel/timeconst.pl
++++ b/kernel/timeconst.pl
+@@ -370,7 +370,7 @@
+ 	}
+ 
+ 	@val = @{$canned_values{$hz}};
+-	if (!defined(@val)) {
++	if (!@val) {
+ 		@val = compute_values($hz);
+ 	}
+ 	output($hz, @val);
